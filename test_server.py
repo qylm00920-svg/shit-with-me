@@ -40,13 +40,54 @@ assert s["game"]["mine"] == 0 and s["wins"] == [0, 1]
 # replay: never the same game twice, starts clean, ignores late taps from the last game, ends on time
 assert all(act({"id": b, "start": True}, 7)["game"]["type"] != "tug" for _ in [0])
 players_room = players[a]["room"]
-players_room["game"].update(type="sponge", scores=[0, 0])
+players_room["game"].update(type="tug", scores=[0, 0])
 assert play(a, 3, 12, game=1)["game"]["mine"] == 0
 assert play(a, 3, 12, game=2)["game"]["mine"] == 3
 act({"id": b}, 12), act({"id": a}, 20), act({"id": b}, 20)
 s = act({"id": b}, 25.5)
 assert s["game"]["over"] and s["wins"] == [0, 2]
 assert act({"id": b}, 26)["wins"] == [0, 2]
+
+# sponge duel: pulling alone wins it
+def duel():
+    a, b = pair()
+    start(a, "sponge", 0)
+    return a, b
+
+
+def pull(who, amount, now):
+    return act({"id": who, "pull": amount, "game": 1}, now)["game"]
+
+
+a, b = duel()
+assert pull(a, 1, 2)["mine"]["pull"] == 0  # not started
+pull(a, 1, 3)
+act({"id": b}, 5)
+s = act({"id": a}, 6.5)
+assert s["game"]["over"] and s["game"]["result"] == "win" and s["wins"] == [1, 0]
+assert act({"id": b}, 6.5)["game"]["result"] == "lose"
+
+# letting go drops someone who pulls too hard, but not someone careful
+a, b = duel()
+pull(a, 0.6, 3), pull(b, 0.9, 3)
+assert pull(a, 0, 3.5)["theirs"]["down"] > 1
+before = act({"id": a}, 3.6)["game"]["pos"]
+pull(a, 0.7, 3.6)
+assert act({"id": a}, 4.4)["game"]["pos"] > before
+a, b = duel()
+pull(a, 0.6, 3), pull(b, 0.7, 3)
+assert pull(a, 0, 3.5)["theirs"]["down"] == 0
+
+# pulling flat out tires you until you slip, nonsense input is ignored, and an even duel is a draw
+a, b = duel()
+pull(a, 1, 3), pull(b, 1, 3)
+assert act({"id": a}, 5)["game"]["mine"]["energy"] < 0.5
+assert act({"id": a}, 6.2)["game"]["mine"]["down"] > 0
+for junk in (2, -1, "1", None, True, float("nan")):
+    assert pull(b, junk, 6.2)["mine"]["pull"] == 1
+act({"id": a}, 12), act({"id": b}, 12)
+s = act({"id": a}, 18)
+assert s["game"]["result"] == "draw" and s["wins"] == [0, 0]
 
 # synchronized flush: partner's press stays hidden until both have pressed, nobody "wins"
 a, b = pair()

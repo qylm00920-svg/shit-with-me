@@ -7,27 +7,68 @@
 <style>
   /* Windows browsers have no flag pictures, so only flags come from this font. */
   @font-face { font-family: Flags; src: url(/assets/flags.woff2); unicode-range: U+1F1E6-1F1FF; }
-  body { font: 18px/1.5 Flags, Georgia, serif; background: #f3efe6; color: #2a211b; max-width: 30rem; margin: 0 auto; padding: 1rem; text-align: center; }
-  h1, h2, h3, p { margin: .6rem 0; }
-  button, #matched { user-select: none; -webkit-user-select: none; }
-  button { font: inherit; padding: .7rem 1.1rem; margin: .3rem; border: 2px solid #2a211b; border-radius: 6px; background: #fff; color: inherit; cursor: pointer; touch-action: manipulation; }
-  button:disabled { opacity: .5; cursor: default; }
-  .main { background: #a8431f; color: #fff; }
-  #play { width: 100%; height: 10rem; margin: .6rem 0; font-size: 1.6rem; touch-action: none; }
-  #reaction { min-height: 1.5em; }
+  :root { --ink: #3a2a22; --cream: #f7f1e3; --red: #93301f; --ochre: #d9a441; }
+  body { font: 17px/1.45 Flags, "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; background: #241611; color: var(--cream); max-width: 32rem; margin: 0 auto; padding: .5rem .75rem 1.5rem; text-align: center; }
+  h1, h2, h3, p { margin: .5rem 0; }
+  h2 { font-size: 1.15rem; } h3 { font-size: 1.05rem; color: var(--ochre); }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  h1 { font-size: 1.35rem; letter-spacing: .12em; text-transform: uppercase; }
+  a { color: var(--ochre); }
+  button { font: inherit; font-weight: bold; padding: .65rem 1rem; margin: .2rem; border: 2px solid var(--ink); border-bottom-width: 5px; border-radius: 6px; background: var(--cream); color: var(--ink); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  button:active:not(:disabled) { border-bottom-width: 2px; transform: translateY(3px); }
+  button:disabled { opacity: .45; cursor: default; }
+  .main { background: var(--ochre); }
+  .quiet { background: none; color: var(--cream); border-color: #7a6557; border-bottom-width: 2px; }
+  :focus-visible { outline: 3px solid #8fdcf0; outline-offset: 2px; }
+
+  #scene { position: relative; border: 3px solid var(--ochre); border-radius: 6px; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  #scene.pulling { touch-action: none; cursor: grab; }
+  #scene.pulling:active { cursor: grabbing; }
+  #scene svg { display: block; width: 100%; height: auto; }
+  #frieze { position: absolute; inset: 0 0 auto; height: 11.6%; margin: 0; padding: 0 .5rem; display: flex; align-items: center; justify-content: center; color: var(--ink); font-size: clamp(.72rem, 3.4vw, .95rem); font-weight: bold; line-height: 1.15; }
+  #names { display: grid; grid-template-columns: 1fr auto 1fr; gap: .5rem; align-items: center; min-height: 3.1em; font-size: .9rem; line-height: 1.25; }
+  #names p { margin: .3rem 0; }
+  #wins { font-size: 1.4rem; font-weight: bold; color: var(--ochre); }
+  #status { min-height: 2.9em; margin: .2rem 0; }
+  #play { width: 100%; height: 6.5rem; font-size: 1.5rem; margin: .4rem 0; }
+  #gauges { display: grid; grid-template-columns: auto 1fr; gap: .35rem .6rem; align-items: center; text-align: left; font-size: .9rem; }
+  .gauge { position: relative; height: 1.1rem; border-radius: 4px; background: #4a352b; overflow: hidden; }
+  .gauge i { position: absolute; inset: 0 auto 0 0; width: 0; background: #6fb3a8; }
+  .gauge.risky i { background: #e0503a; }
+  #pull::after { content: ""; position: absolute; left: 75%; top: 0; bottom: 0; width: 3px; background: var(--cream); }
+  progress { width: 100%; height: 1.2rem; accent-color: var(--ochre); }
   input { font: inherit; width: 100%; box-sizing: border-box; padding: .5rem; }
-  progress { width: 100%; height: 1.5rem; accent-color: #a8431f; }
-  svg { width: 100%; height: auto; fill: #cfc5b2; }
-  svg .lit { fill: #a8431f; }
-  footer { font-size: .75rem; margin-top: 2rem; }
+  #map svg { width: 100%; height: auto; fill: #6b5446; }
+  #map .lit { fill: var(--ochre); }
+  footer { font-size: .75rem; margin-top: 1.5rem; }
+
+  .glow { animation: flicker 2.3s infinite alternate; } .flame { animation: flicker .7s infinite alternate; }
+  @keyframes flicker { 40% { opacity: .75; } 60% { opacity: 1; } 100% { opacity: .85; } }
+  .water path { animation: flow 3s linear infinite; }
+  @keyframes flow { to { transform: translateX(60px); } }
+  .water.rush { animation: rush 2.2s; } .water.rush path { animation-duration: .35s; }
+  @keyframes rush { 15%, 80% { stroke-width: 9; } }
+  .drop { animation: drop .7s ease-out forwards; }
+  @keyframes drop { 45% { transform: translate(calc(var(--x) * .7), -44px); opacity: 1; } 100% { transform: translate(var(--x), 6px); opacity: 0; } }
+  .sweat path { animation: sweat .8s infinite; }
+  @keyframes sweat { to { transform: translateY(16px); opacity: 0; } }
+  .stars { animation: stars .5s infinite alternate; }
+  @keyframes stars { to { transform: translateX(7px); } }
+  .rat { visibility: hidden; } .alone .rat { visibility: visible; animation: rat 11s linear infinite; }
+  @keyframes rat { 0%, 45% { transform: translate(-40px, 356px); } 100% { transform: translate(450px, 356px); } }
+  @media (prefers-reduced-motion: reduce) { #scene * { animation: none !important; } .alone .rat { transform: translate(70px, 356px); } }
   [hidden] { display: none !important; }
 </style>
 
-<h1>Shit with me</h1>
+<header>
+  <h1>Shit with me</h1>
+  <button class="quiet" id="mute" aria-label="Sound"></button>
+</header>
 
 <main>
+  <div id="scene"><div id="room"></div><p id="frieze" role="status"></p></div>
+
   <section id="home">
-    <p>The original social network, since 300 BC.</p>
     <p id="notice" role="status"></p>
     <button class="main" id="join">Shit with someone</button>
     <button id="invite">Invite a friend</button>
@@ -43,35 +84,38 @@
   </section>
 
   <section id="session" hidden>
-    <p>You are <b id="self"></b><br>Seated for <span id="timer"></span></p>
+    <div id="names">
+      <p id="self"></p>
+      <div><span id="wins"></span><br><span id="timer"></span></div>
+      <p id="partner" role="status"></p>
+    </div>
 
-    <div id="waiting">
-      <h2 id="waitTitle"></h2>
-      <div id="inviteBox">
-        <p>Send this link to your friend, then come back to this page. Your seat is held for 10 minutes.</p>
-        <input id="link" readonly aria-label="Invite link">
-        <button class="main" id="share">Send the link</button>
-      </div>
-      <p><i id="quote"></i></p>
+    <div id="inviteBox">
+      <p>Send this link to your friend and keep this page open. You can switch apps: your seat is held for 10 minutes.</p>
+      <input id="link" readonly aria-label="Invite link">
+      <button class="main" id="share">Send the link</button>
     </div>
 
     <div id="matched">
-      <h2 id="partner" role="status"></h2>
-      <p id="wins"></p>
       <div id="game">
         <h3 id="title"></h3>
         <p id="status" role="status"></p>
-        <progress id="bar" aria-label="Game progress"></progress>
+        <div id="gauges">
+          <span>Pull</span><div class="gauge" id="pull"><i></i></div>
+          <span>Strength</span><div class="gauge" id="strength"><i></i></div>
+        </div>
+        <progress id="bar" max="40" aria-label="Who is ahead"></progress>
         <button id="play"></button>
       </div>
       <button class="main" id="start"></button>
-      <p id="reaction" role="status"></p>
-      <button data-react="plop">💩 Plop</button>
-      <button data-react="applause">👏 Applause</button>
-      <button data-react="courtesy">🚿 Courtesy flush</button>
+      <p>
+        <button data-react="plop">💩 Plop</button>
+        <button data-react="applause">👏 Clap</button>
+        <button data-react="courtesy">🌊 Flush</button>
+      </p>
     </div>
 
-    <p><button id="leave">Flush and leave</button></p>
+    <p><button class="quiet" id="leave">Stand up and leave</button></p>
   </section>
 
   <section id="end" hidden>
@@ -81,24 +125,37 @@
   </section>
 </main>
 
+<script src="scene.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const QUOTES = ["“I stink, therefore I am.”", "“Know thy stool.”", "“The unexamined wipe is not worth wiping.”", "“No man sits on the same seat twice.”", "“Patience is bitter, but its fruit is fibre.”", "“Give me a seat to sit on, and I shall move the world.”"];
-const REACTIONS = { plop: "💩 Plop!", applause: "👏 Applause!", courtesy: "🚿 Courtesy flush!" };
+// The painted philosophers on the wall. {me} and {them} are the players.
+const SAGES = {
+  home: ["THALES: Know thy stool.", "SOLON: Let no man sit alone.", "BIAS: All roads lead to this room."],
+  alone: ["THALES: All toilets are busy. Hold it in.", "CHILON: I stink, therefore I am.", "SOLON: The unexamined wipe is not worth wiping.", "BIAS: No man sits on the same seat twice.", "PERIANDER: That rat pays no rent."],
+  invite: ["SOLON: A seat saved is a friend earned."],
+  arrived: ["CHILON: Make room! {them} sits down."],
+  sponge: ["BIAS: Who pulls hardest falls hardest.", "THALES: Watch the face. The face knows.", "CHILON: Let go… if you dare.", "SOLON: That sponge has seen things."],
+  tug: ["THALES: Push! Nature is patient, I am not.", "SOLON: I have seen olives fall faster."],
+  flush: ["CHILON: Two flushes, one soul."],
+  fallMe: ["PERIANDER: Down goes {me}!"], fallThem: ["PERIANDER: Down goes {them}!"],
+  win: ["VICTORIA! Glory to {me}."], lose: ["Shame and splinters for {me}."], draw: ["SOLON: A draw. Everyone smells equally."],
+  plop: ["BIAS: A fine plop."], applause: ["CHILON: Applause? In here?"], courtesy: ["THALES: How considerate."],
+};
 const GAMES = {
-  tug: { title: "Push tug-of-war", label: "PUSH!", hint: "Tap as fast as you can. Get 20 ahead to win." },
-  sponge: { title: "Sponge race", label: "SWIPE UP ↑", hint: "Swipe up on the button (or press ↑). First to 20 gets the sponge." },
-  flush: { title: "Synchronized flush", label: "TIP THE JAR", hint: "Count to 5 in your head, then tip. Try to match your partner." },
+  tug: { title: "The Push", label: "PUSH!", hint: "Tap as fast as you can. Get 20 ahead to win." },
+  sponge: { title: "Sponge Duel", hint: "Drag left on the picture (or hold ←) to pull. Past the line you pull harder, but if they let go, you fall." },
+  flush: { title: "Synchronized Flush", label: "TIP THE JAR", hint: "Count to 5 in your head, then tip. Try to match your partner." },
 };
 // id: my secret for this session. out: what to tell the server next. lastRoom: avoids the same stranger twice in a row.
-let id = null, out = {}, taps = 0, game = null, startAt = 0, seen = 0, lastRoom, reactionTimer;
+let id = null, out = {}, taps = 0, game = null, startAt = 0, seen = 0, lastRoom, socket;
+let pull = 0, dragFrom = null, keyHeld = false, sayUntil = 0, topic, who = {}, lastTheirs = 0;
 
 const names = new Intl.DisplayNames("en", { type: "region" });
 const place = code => code === "XX" ? "🏳️ parts unknown" : `${String.fromCodePoint(...[...code].map(c => 127397 + c.charCodeAt()))} ${names.of(code)}`;
 const show = section => ["home", "session", "end"].forEach(s => $(s).hidden = s !== section);
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const set = (el, text) => { if ($(el).textContent !== text) $(el).textContent = text; };
-const collected = () => JSON.parse(localStorage.getItem("collected") || "[]");
+const collected = () => JSON.parse(store.get("collected") || "[]");
 const seat = () => new URLSearchParams(location.hash.slice(1)).get("seat");
 const post = async body => {
   const res = await fetch("/api", { method: "POST", body: JSON.stringify(body), signal: AbortSignal.timeout(8000) });
@@ -106,13 +163,29 @@ const post = async body => {
   return res.json();
 };
 
+// Carve a line into the wall. Events stay up for a few seconds, small talk fills the gaps.
+function say(about, event = true) {
+  const now = performance.now();
+  if (!event && now < sayUntil && about === topic) return;
+  if (!event && now < sayUntil && !["home", "alone", "invite"].includes(about)) return;
+  sayUntil = now + (event ? 3000 : 7000);
+  topic = about;
+  const lines = SAGES[about].filter(line => SAGES[about].length === 1 || line !== $("frieze").dataset.line);
+  const line = lines[Math.floor(Math.random() * lines.length)];
+  $("frieze").dataset.line = line;
+  $("frieze").textContent = line.replace("{me}", who.me).replace("{them}", who.them);
+}
+
 function goHome(notice = "") {
   id = null;
+  socket?.close();
+  Scene.seat([null, null]);
   $("notice").textContent = notice || (seat() ? "A friend saved you a seat." : "");
   $("join").textContent = seat() ? "Sit next to your friend" : "Shit with someone";
   $("invite").hidden = !!seat();
   $("collection").textContent = collected().map(place).join(", ") || "None yet";
   show("home");
+  say("home", false);
 }
 
 async function world() {
@@ -122,6 +195,7 @@ async function world() {
     document.querySelectorAll("#map .lit").forEach(el => el.classList.remove("lit"));
     counts.forEach(([c]) => $("map").querySelector(`[data-c="${c.toLowerCase()}"]`)?.classList.add("lit"));
   } catch { set("world", "Cannot reach the server."); }
+  if (!id && !$("home").hidden) say("home", false);
   setTimeout(world, 3000);
 }
 
@@ -133,29 +207,48 @@ async function join(extra) {
     if (s.state === "noseat") goHome("That seat is taken or has expired. You can still sit with a stranger.");
     else if (s.state === "busy") goHome("Too many people from your connection are seated, or the bench is full. Try again soon.");
     else {
-      id = s.id; out = {}; taps = seen = 0; game = null;
-      $("reaction").textContent = "";
+      id = s.id; out = {}; taps = seen = pull = 0; game = null; who = {};
+      connect();
       render(s);
-      loop();
+      loop(id);
     }
   } catch { $("notice").textContent = "Cannot reach the server. Try again in a moment."; }
   $("join").disabled = $("invite").disabled = false;
 }
 
+// A socket saves making a new connection for every message. If it breaks, plain requests carry on.
+function connect() {
+  const mine = socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  mine.onclose = () => { if (socket === mine) { socket = null; if (id) setTimeout(() => id && !socket && connect(), 3000); } };
+}
+const talk = body => socket?.readyState !== WebSocket.OPEN ? post(body) : new Promise((ok, fail) => {
+  const line = socket, done = finish => value => { clearTimeout(timer); line.onmessage = null; line.removeEventListener("close", lost); finish(value); };
+  const lost = done(fail), timer = setTimeout(() => { line.close(); lost(); }, 5000);
+  line.onmessage = e => done(ok)(JSON.parse(e.data));
+  line.addEventListener("close", lost);
+  line.send(JSON.stringify(body));
+});
+
 // One request at a time, so an old answer can never overwrite a newer one.
-async function loop() {
-  if (!id) return;
+async function loop(session) {
+  if (id !== session) return;
   const sent = out, tapped = taps;
   out = {}; taps = 0;
   if (tapped) Object.assign(sent, { n: tapped, game: game.n });
+  const pulling = game?.type === "sponge" && !game.over;
+  if (pulling) Object.assign(sent, { pull, game: game.n });
   try {
-    render(await post({ id, ...sent }));
+    const answer = await talk({ id, ...sent });
+    if (id !== session) return;
+    render(answer);
   } catch {
-    $("timer").textContent = "connection lost, retrying…";
-    if (tapped) { taps += tapped; delete sent.n; }
+    $("timer").textContent = "reconnecting…";
+    // the server may have counted these already, so losing them is fairer than sending them twice
+    if (tapped) delete sent.n;
+    delete sent.pull;
     out = { ...sent, ...out };
   }
-  setTimeout(loop, 300);
+  setTimeout(loop, game && !game.over ? 70 : 300, session);
 }
 
 function render(s) {
@@ -163,50 +256,50 @@ function render(s) {
   if (s.state === "gone") return goHome("You were away too long and lost your seat.");
   if (s.state === "end") {
     id = null;
-    $("endTitle").textContent = s.by === "you" ? "You flushed." : `${s.partner.name} flushed.`;
+    socket?.close();
+    Scene.sound("courtesy");
+    Scene.seat([null, null]);
+    $("scene").classList.remove("pulling");
+    $("endTitle").textContent = s.by === "you" ? "You stood up." : `${s.partner.name} stood up and left.`;
     $("endText").textContent = `Seated for ${clock(s.seconds)}` + (s.partner ? ` with ${s.partner.name} from ${place(s.partner.country)}. Games won: you ${s.wins[0]}, them ${s.wins[1]}.` : ", alone with your thoughts.");
     return show("end");
   }
-  $("self").textContent = `${s.name}, ${place(s.country)}`;
+  who.me = s.name;
+  Scene.seat([s.name, s.partner?.name]);
+  set("self", `${s.name} (you), ${place(s.country)}`);
   $("timer").textContent = clock(s.seconds);
-  $("waiting").hidden = s.state !== "waiting";
   $("matched").hidden = s.state !== "matched";
-  set("waitTitle", s.seat ? "Your private toilet is ready" : "All toilets are busy. Please hold it in…");
-  $("inviteBox").hidden = !s.seat;
+  $("inviteBox").hidden = !s.seat || !!s.partner;
   if (s.seat) $("link").value = `${location.origin}/#seat=${s.seat}`;
-  $("quote").textContent = QUOTES[Math.floor(s.seconds / 6) % QUOTES.length];
+  set("wins", s.partner ? `${s.wins[0]} : ${s.wins[1]}` : "");
+  set("partner", s.partner ? `${s.partner.name}, ${place(s.partner.country)}` : s.seat ? "Waiting for your friend…" : "Waiting for someone…");
   if (s.partner) {
-    set("partner", `${s.partner.name} from ${place(s.partner.country)} sat down next to you`);
-    set("wins", `Games won: you ${s.wins[0]}, them ${s.wins[1]}`);
-    if (s.partner.country !== "XX") localStorage.setItem("collected", JSON.stringify([...new Set([...collected(), s.partner.country])]));
+    if (!who.them) { who.them = s.partner.name; say("arrived"); }
+    if (s.partner.country !== "XX") store.set("collected", JSON.stringify([...new Set([...collected(), s.partner.country])]));
     const { n, kind } = s.partner.reaction;
-    if (n > seen) { seen = n; react(`${s.partner.name}: ${REACTIONS[kind]}`); }
-  }
+    if (n > seen) { seen = n; Scene.react(1, kind); say(kind); }
+  } else say(s.seat ? "invite" : "alone", false);
   $("game").hidden = !s.game;
   $("start").hidden = !!s.game && !s.game.over;
-  $("start").textContent = s.game ? "Play another random game" : "Play a random game";
+  set("start", s.game ? "Play another random game" : "Play a random game");
   if (s.game) renderGame(s.game);
   show("session");
 }
 
-function react(text) {
-  $("reaction").textContent = text;
-  clearTimeout(reactionTimer);
-  reactionTimer = setTimeout(() => $("reaction").textContent = "", 3000);
-}
-
 function renderGame(g) {
-  if (game?.n !== g.n) { startAt = performance.now() + g.startIn * 1000; taps = 0; }
+  if (game?.n !== g.n) { startAt = performance.now() + g.startIn * 1000; taps = lastTheirs = 0; letGo(); }
+  const ended = g.over && !(game?.n === g.n && game.over), before = game;
   game = g;
-  const info = GAMES[g.type], started = g.startIn <= 0;
-  $("title").textContent = info.title;
-  $("play").textContent = info.label;
+  const info = GAMES[g.type], started = g.startIn <= 0, live = started && !g.over, duel = g.type === "sponge";
+  set("title", info.title);
+  $("gauges").hidden = !duel;
+  $("play").hidden = duel;
+  $("bar").hidden = g.type !== "tug";
+  set("play", info.label ?? "");
   // stays in place when a round ends, so leftover taps do not land on the buttons below
-  $("play").disabled = g.over || !started || (g.type === "flush" && (g.mine !== null || "n" in out));
-  $("bar").hidden = g.type === "flush";
-  $("bar").max = g.type === "tug" ? 40 : 20;
-  $("bar").value = g.type === "tug" ? 20 + g.mine - g.theirs : g.mine;
-  const score = `You ${g.mine}, them ${g.theirs}.`;
+  $("play").disabled = !live || (g.type === "flush" && (g.mine !== null || "n" in out));
+  $("scene").classList.toggle("pulling", duel && !g.over);
+
   let text;
   if (!g.over && !started) text = `${info.hint} Starting in ${Math.ceil(g.startIn)}…`;
   else if (g.type === "flush") {
@@ -214,9 +307,40 @@ function renderGame(g) {
     else if (g.harmony === undefined) text = "Someone never tipped. No harmony.";
     else text = `Harmony: ${g.harmony}%. You tipped at ${(g.mine / 1000).toFixed(2)}s, they tipped at ${(g.theirs / 1000).toFixed(2)}s.`;
   }
-  else if (!g.over) text = `${score} ${Math.ceil(g.left)}s left`;
-  else text = `${g.mine === g.theirs ? "Draw!" : g.mine > g.theirs ? "You win!" : "You lose!"} ${score}`;
+  else if (g.over) text = { win: "You win!", lose: "You lose!", draw: "Draw!" }[g.result] + (duel ? "" : ` You ${g.mine}, them ${g.theirs}.`);
+  else if (duel && g.mine.down) text = "You fell! Get back up…";
+  else if (duel && g.theirs.down) text = "They fell! PULL!";
+  else text = duel ? `Pull the sponge to your side. ${Math.ceil(g.left)}s` : `You ${g.mine}, them ${g.theirs}. ${Math.ceil(g.left)}s left`;
   set("status", text);
+
+  if (g.over) {
+    if (!ended) return;
+    const result = g.result ?? (g.harmony >= 80 ? "both" : "draw"), act = r => ({ mode: { win: "win", lose: "lose", both: "win" }[r] ?? "idle", sponge: duel && r === "win" });
+    Scene.do(0, act(result));
+    Scene.do(1, act({ win: "lose", lose: "win" }[result] ?? result));
+    if (g.type === "flush" && g.harmony !== undefined) { Scene.react(0, "courtesy"); return; }
+    Scene.sound(result === "win" ? "win" : "lose");
+    say(result);
+  } else if (duel) {
+    if (g.mine.down && !before?.mine?.down) say("fallMe");
+    if (g.theirs.down && !before?.theirs?.down) say("fallThem");
+    say("sponge", false);
+    Scene.sponge(g.pos);
+    Scene.do(0, { mode: "duel", ...g.mine, pull: g.mine.down ? 0 : pull });
+    Scene.do(1, { mode: "duel", ...g.theirs });
+    $("strength").firstChild.style.width = `${g.mine.energy * 100}%`;
+    $("strength").classList.toggle("risky", g.mine.energy < .35);
+  } else if (g.type === "tug") {
+    say("tug", false);
+    $("bar").value = 20 + g.mine - g.theirs;
+    if (g.theirs > lastTheirs) { lastTheirs = g.theirs; Scene.sound("grunt"); }
+    Scene.do(0, { mode: "push", effort: started ? .35 + Math.min(.65, g.mine / 40) : 0 });
+    Scene.do(1, { mode: "push", effort: started ? .35 + Math.min(.65, g.theirs / 40) : 0 });
+  } else {
+    say("flush", false);
+    Scene.do(0, { mode: "idle" });
+    Scene.do(1, { mode: "idle" });
+  }
 }
 
 $("join").onclick = () => join(seat() ? { seat: seat() } : {});
@@ -226,8 +350,11 @@ $("start").onclick = () => out.start = true;
 $("again").onclick = () => goHome();
 document.querySelectorAll("[data-react]").forEach(b => b.onclick = () => {
   out.react = b.dataset.react;
-  react(`You: ${REACTIONS[out.react]}`);
+  Scene.react(0, out.react);
+  say(out.react);
 });
+const showMute = () => $("mute").textContent = Scene.muted ? "🔇 Off" : "🔊 On";
+$("mute").onclick = () => { Scene.muted = !Scene.muted; showMute(); };
 $("share").onclick = async () => {
   const url = $("link").value;
   try {
@@ -236,23 +363,38 @@ $("share").onclick = async () => {
   } catch { $("link").select(); } // sharing was closed or blocked: leave the link ready to copy by hand
 };
 
-let swipeFrom = 0;
 $("play").onclick = () => {
-  if (game.type === "tug") taps++;
+  if (game.type === "tug") { taps++; Scene.sound("grunt"); }
   if (game.type === "flush") {
     Object.assign(out, { n: Math.max(0, Math.round(performance.now() - startAt)), game: game.n });
     $("play").disabled = true;
   }
 };
-$("play").onpointerdown = e => { swipeFrom = e.clientY; $("play").setPointerCapture(e.pointerId); };
-$("play").onpointerup = e => { if (game.type === "sponge" && swipeFrom - e.clientY > 40) taps++; };
-$("play").onkeydown = e => {
-  if (e.repeat) e.preventDefault(); // holding a key down is not tapping
-  else if (e.key === "ArrowUp" && game.type === "sponge") { e.preventDefault(); taps++; }
-};
+$("play").onkeydown = e => { if (e.repeat) e.preventDefault(); }; // holding a key down is not tapping
+
+// Sponge Duel: how far you drag left is how hard you pull, and letting go lets go.
+const dueling = () => id && game?.type === "sponge" && !game.over;
+function setPull(value) {
+  pull = Math.max(0, Math.min(1, value));
+  $("pull").firstChild.style.width = `${pull * 100}%`;
+  $("pull").classList.toggle("risky", pull > .75);
+}
+$("scene").onpointerdown = e => { if (dueling() && dragFrom === null) { dragFrom = e.clientX; $("scene").setPointerCapture(e.pointerId); } };
+$("scene").onpointermove = e => { if (dragFrom !== null) setPull((dragFrom - e.clientX) / 120); };
+$("scene").onpointerup = $("scene").onpointercancel = () => { dragFrom = null; setPull(0); };
+addEventListener("keydown", e => {
+  if (e.key !== "ArrowLeft" || !dueling()) return;
+  e.preventDefault();
+  if (!keyHeld) { keyHeld = true; const grow = () => { if (keyHeld && dueling()) { setPull(pull + .03); requestAnimationFrame(grow); } }; grow(); }
+});
+const letGo = () => { keyHeld = false; dragFrom = null; setPull(0); };
+addEventListener("keyup", e => { if (e.key === "ArrowLeft") letGo(); });
+addEventListener("blur", letGo);
 addEventListener("pagehide", () => id && navigator.sendBeacon("/api", JSON.stringify({ id, leave: true })));
 addEventListener("hashchange", () => id || goHome());
 
+Scene.start($("room"));
+showMute();
 goHome();
 world();
 fetch("/assets/world-map.svg").then(r => r.text()).then(svg => {
