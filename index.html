@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shit with me</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💩</text></svg>">
+<style>
+  /* Windows browsers have no flag pictures, so only flags come from this font. */
+  @font-face { font-family: Flags; src: url(/assets/flags.woff2); unicode-range: U+1F1E6-1F1FF; }
+  body { font: 18px/1.5 Flags, Georgia, serif; background: #f3efe6; color: #2a211b; max-width: 30rem; margin: 0 auto; padding: 1rem; text-align: center; }
+  h1, h2, h3, p { margin: .6rem 0; }
+  button, #matched { user-select: none; -webkit-user-select: none; }
+  button { font: inherit; padding: .7rem 1.1rem; margin: .3rem; border: 2px solid #2a211b; border-radius: 6px; background: #fff; color: inherit; cursor: pointer; touch-action: manipulation; }
+  button:disabled { opacity: .5; cursor: default; }
+  .main { background: #a8431f; color: #fff; }
+  #play { width: 100%; height: 10rem; margin: .6rem 0; font-size: 1.6rem; touch-action: none; }
+  #reaction { min-height: 1.5em; }
+  input { font: inherit; width: 100%; box-sizing: border-box; padding: .5rem; }
+  progress { width: 100%; height: 1.5rem; accent-color: #a8431f; }
+  svg { width: 100%; height: auto; fill: #cfc5b2; }
+  svg .lit { fill: #a8431f; }
+  footer { font-size: .75rem; margin-top: 2rem; }
+  [hidden] { display: none !important; }
+</style>
+
+<h1>Shit with me</h1>
+
+<main>
+  <section id="home">
+    <p>The original social network, since 300 BC.</p>
+    <p id="notice" role="status"></p>
+    <button class="main" id="join">Shit with someone</button>
+    <button id="invite">Invite a friend</button>
+    <h2>Seated right now</h2>
+    <div id="map"></div>
+    <p id="world"></p>
+    <h2>Countries collected</h2>
+    <p id="collection"></p>
+    <footer>
+      Map: <a href="https://github.com/flekschas/simple-world-map">Simple World Map</a> by Al MacDonald and Fritz Lekschas, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.
+      Flags: <a href="https://github.com/twitter/twemoji">Twemoji</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+    </footer>
+  </section>
+
+  <section id="session" hidden>
+    <p>You are <b id="self"></b><br>Seated for <span id="timer"></span></p>
+
+    <div id="waiting">
+      <h2 id="waitTitle"></h2>
+      <div id="inviteBox">
+        <p>Send this link to your friend, then come back to this page. Your seat is held for 10 minutes.</p>
+        <input id="link" readonly aria-label="Invite link">
+        <button class="main" id="share">Send the link</button>
+      </div>
+      <p><i id="quote"></i></p>
+    </div>
+
+    <div id="matched">
+      <h2 id="partner" role="status"></h2>
+      <p id="wins"></p>
+      <div id="game">
+        <h3 id="title"></h3>
+        <p id="status" role="status"></p>
+        <progress id="bar" aria-label="Game progress"></progress>
+        <button id="play"></button>
+      </div>
+      <button class="main" id="start"></button>
+      <p id="reaction" role="status"></p>
+      <button data-react="plop">💩 Plop</button>
+      <button data-react="applause">👏 Applause</button>
+      <button data-react="courtesy">🚿 Courtesy flush</button>
+    </div>
+
+    <p><button id="leave">Flush and leave</button></p>
+  </section>
+
+  <section id="end" hidden>
+    <h2 id="endTitle"></h2>
+    <p id="endText"></p>
+    <button class="main" id="again">Back to the entrance</button>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const QUOTES = ["“I stink, therefore I am.”", "“Know thy stool.”", "“The unexamined wipe is not worth wiping.”", "“No man sits on the same seat twice.”", "“Patience is bitter, but its fruit is fibre.”", "“Give me a seat to sit on, and I shall move the world.”"];
+const REACTIONS = { plop: "💩 Plop!", applause: "👏 Applause!", courtesy: "🚿 Courtesy flush!" };
+const GAMES = {
+  tug: { title: "Push tug-of-war", label: "PUSH!", hint: "Tap as fast as you can. Get 20 ahead to win." },
+  sponge: { title: "Sponge race", label: "SWIPE UP ↑", hint: "Swipe up on the button (or press ↑). First to 20 gets the sponge." },
+  flush: { title: "Synchronized flush", label: "TIP THE JAR", hint: "Count to 5 in your head, then tip. Try to match your partner." },
+};
+// id: my secret for this session. out: what to tell the server next. lastRoom: avoids the same stranger twice in a row.
+let id = null, out = {}, taps = 0, game = null, startAt = 0, seen = 0, lastRoom, reactionTimer;
+
+const names = new Intl.DisplayNames("en", { type: "region" });
+const place = code => code === "XX" ? "🏳️ parts unknown" : `${String.fromCodePoint(...[...code].map(c => 127397 + c.charCodeAt()))} ${names.of(code)}`;
+const show = section => ["home", "session", "end"].forEach(s => $(s).hidden = s !== section);
+const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const set = (el, text) => { if ($(el).textContent !== text) $(el).textContent = text; };
+const collected = () => JSON.parse(localStorage.getItem("collected") || "[]");
+const seat = () => new URLSearchParams(location.hash.slice(1)).get("seat");
+const post = async body => {
+  const res = await fetch("/api", { method: "POST", body: JSON.stringify(body), signal: AbortSignal.timeout(8000) });
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+};
+
+function goHome(notice = "") {
+  id = null;
+  $("notice").textContent = notice || (seat() ? "A friend saved you a seat." : "");
+  $("join").textContent = seat() ? "Sit next to your friend" : "Shit with someone";
+  $("invite").hidden = !!seat();
+  $("collection").textContent = collected().map(place).join(", ") || "None yet";
+  show("home");
+}
+
+async function world() {
+  if (!id && !document.hidden) try {
+    const counts = Object.entries((await post({ do: "world" })).world);
+    set("world", counts.map(([c, n]) => `${place(c)}: ${n}`).join(", ") || "Nobody. The bench is cold.");
+    document.querySelectorAll("#map .lit").forEach(el => el.classList.remove("lit"));
+    counts.forEach(([c]) => $("map").querySelector(`[data-c="${c.toLowerCase()}"]`)?.classList.add("lit"));
+  } catch { set("world", "Cannot reach the server."); }
+  setTimeout(world, 3000);
+}
+
+async function join(extra) {
+  $("join").disabled = $("invite").disabled = true;
+  try {
+    const s = await post({ do: "join", avoid: lastRoom, ...extra });
+    if (extra.seat) history.replaceState(null, "", location.pathname);
+    if (s.state === "noseat") goHome("That seat is taken or has expired. You can still sit with a stranger.");
+    else if (s.state === "busy") goHome("Too many people from your connection are seated, or the bench is full. Try again soon.");
+    else {
+      id = s.id; out = {}; taps = seen = 0; game = null;
+      $("reaction").textContent = "";
+      render(s);
+      loop();
+    }
+  } catch { $("notice").textContent = "Cannot reach the server. Try again in a moment."; }
+  $("join").disabled = $("invite").disabled = false;
+}
+
+// One request at a time, so an old answer can never overwrite a newer one.
+async function loop() {
+  if (!id) return;
+  const sent = out, tapped = taps;
+  out = {}; taps = 0;
+  if (tapped) Object.assign(sent, { n: tapped, game: game.n });
+  try {
+    render(await post({ id, ...sent }));
+  } catch {
+    $("timer").textContent = "connection lost, retrying…";
+    if (tapped) { taps += tapped; delete sent.n; }
+    out = { ...sent, ...out };
+  }
+  setTimeout(loop, 300);
+}
+
+function render(s) {
+  if (s.room) lastRoom = s.room;
+  if (s.state === "gone") return goHome("You were away too long and lost your seat.");
+  if (s.state === "end") {
+    id = null;
+    $("endTitle").textContent = s.by === "you" ? "You flushed." : `${s.partner.name} flushed.`;
+    $("endText").textContent = `Seated for ${clock(s.seconds)}` + (s.partner ? ` with ${s.partner.name} from ${place(s.partner.country)}. Games won: you ${s.wins[0]}, them ${s.wins[1]}.` : ", alone with your thoughts.");
+    return show("end");
+  }
+  $("self").textContent = `${s.name}, ${place(s.country)}`;
+  $("timer").textContent = clock(s.seconds);
+  $("waiting").hidden = s.state !== "waiting";
+  $("matched").hidden = s.state !== "matched";
+  set("waitTitle", s.seat ? "Your private toilet is ready" : "All toilets are busy. Please hold it in…");
+  $("inviteBox").hidden = !s.seat;
+  if (s.seat) $("link").value = `${location.origin}/#seat=${s.seat}`;
+  $("quote").textContent = QUOTES[Math.floor(s.seconds / 6) % QUOTES.length];
+  if (s.partner) {
+    set("partner", `${s.partner.name} from ${place(s.partner.country)} sat down next to you`);
+    set("wins", `Games won: you ${s.wins[0]}, them ${s.wins[1]}`);
+    if (s.partner.country !== "XX") localStorage.setItem("collected", JSON.stringify([...new Set([...collected(), s.partner.country])]));
+    const { n, kind } = s.partner.reaction;
+    if (n > seen) { seen = n; react(`${s.partner.name}: ${REACTIONS[kind]}`); }
+  }
+  $("game").hidden = !s.game;
+  $("start").hidden = !!s.game && !s.game.over;
+  $("start").textContent = s.game ? "Play another random game" : "Play a random game";
+  if (s.game) renderGame(s.game);
+  show("session");
+}
+
+function react(text) {
+  $("reaction").textContent = text;
+  clearTimeout(reactionTimer);
+  reactionTimer = setTimeout(() => $("reaction").textContent = "", 3000);
+}
+
+function renderGame(g) {
+  if (game?.n !== g.n) { startAt = performance.now() + g.startIn * 1000; taps = 0; }
+  game = g;
+  const info = GAMES[g.type], started = g.startIn <= 0;
+  $("title").textContent = info.title;
+  $("play").textContent = info.label;
+  // stays in place when a round ends, so leftover taps do not land on the buttons below
+  $("play").disabled = g.over || !started || (g.type === "flush" && (g.mine !== null || "n" in out));
+  $("bar").hidden = g.type === "flush";
+  $("bar").max = g.type === "tug" ? 40 : 20;
+  $("bar").value = g.type === "tug" ? 20 + g.mine - g.theirs : g.mine;
+  const score = `You ${g.mine}, them ${g.theirs}.`;
+  let text;
+  if (!g.over && !started) text = `${info.hint} Starting in ${Math.ceil(g.startIn)}…`;
+  else if (g.type === "flush") {
+    if (!g.over) text = g.mine === null ? "Counting… tip at 5!" : "Tipped. Waiting for your partner…";
+    else if (g.harmony === undefined) text = "Someone never tipped. No harmony.";
+    else text = `Harmony: ${g.harmony}%. You tipped at ${(g.mine / 1000).toFixed(2)}s, they tipped at ${(g.theirs / 1000).toFixed(2)}s.`;
+  }
+  else if (!g.over) text = `${score} ${Math.ceil(g.left)}s left`;
+  else text = `${g.mine === g.theirs ? "Draw!" : g.mine > g.theirs ? "You win!" : "You lose!"} ${score}`;
+  set("status", text);
+}
+
+$("join").onclick = () => join(seat() ? { seat: seat() } : {});
+$("invite").onclick = () => join({ invite: true });
+$("leave").onclick = () => out.leave = true;
+$("start").onclick = () => out.start = true;
+$("again").onclick = () => goHome();
+document.querySelectorAll("[data-react]").forEach(b => b.onclick = () => {
+  out.react = b.dataset.react;
+  react(`You: ${REACTIONS[out.react]}`);
+});
+$("share").onclick = async () => {
+  const url = $("link").value;
+  try {
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: "Shit with me", text: "I saved you a toilet.", url });
+    else { await navigator.clipboard.writeText(url); $("share").textContent = "Copied!"; setTimeout(() => $("share").textContent = "Send the link", 2000); }
+  } catch { $("link").select(); } // sharing was closed or blocked: leave the link ready to copy by hand
+};
+
+let swipeFrom = 0;
+$("play").onclick = () => {
+  if (game.type === "tug") taps++;
+  if (game.type === "flush") {
+    Object.assign(out, { n: Math.max(0, Math.round(performance.now() - startAt)), game: game.n });
+    $("play").disabled = true;
+  }
+};
+$("play").onpointerdown = e => { swipeFrom = e.clientY; $("play").setPointerCapture(e.pointerId); };
+$("play").onpointerup = e => { if (game.type === "sponge" && swipeFrom - e.clientY > 40) taps++; };
+$("play").onkeydown = e => {
+  if (e.repeat) e.preventDefault(); // holding a key down is not tapping
+  else if (e.key === "ArrowUp" && game.type === "sponge") { e.preventDefault(); taps++; }
+};
+addEventListener("pagehide", () => id && navigator.sendBeacon("/api", JSON.stringify({ id, leave: true })));
+addEventListener("hashchange", () => id || goHome());
+
+goHome();
+world();
+fetch("/assets/world-map.svg").then(r => r.text()).then(svg => {
+  // country codes become data-c, so "me" for Montenegro cannot clash with ids on this page
+  $("map").innerHTML = svg.slice(svg.indexOf("<svg")).replaceAll(' id="', ' data-c="');
+  $("map").firstChild.setAttribute("role", "img");
+  $("map").firstChild.setAttribute("aria-label", "World map. Countries with someone seated are coloured, and listed below.");
+}).catch(() => {}); // the list below the map says the same
+</script>
+</html>
